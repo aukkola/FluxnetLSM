@@ -32,7 +32,8 @@
 #'        La Thuile data is expected to be in the format sitecode.year.xxxx.csv,
 #'        e.g. "AU-How.2001.synth.hourly.allvars.csv".
 #' @param era_file ERA-Interim input file (needed if using ERAinterim to gapfill met variables)
-#'        e.g. "FULLSET/FLX_AU-How_FLUXNET2015_ERAI_HH_1989-2014_1-3.csv"
+#'        e.g. "FULLSET/FLX_AU-How_FLUXNET2015_ERAI_HH_1989-2014_1-3.csv", or for
+#'        FLUXNETShuttle the ERA5 file, e.g. "TERN_AU-How_FLUXNET_ERA5_HH_1981-2025_v1.3_r1.csv"
 #' @param out_path output path e.g. "./FLUXNET2016_processing/"
 #' @param conv_opts options for the conversion.
 #'        See \code{\link{get_default_conversion_options}}.
@@ -146,9 +147,10 @@ convert_fluxnet_to_netcdf <- function(
       
       }
 
-  #Fluxnet2015
+  #Fluxnet2015 and FLUXNETShuttle (ONEFlux v1.3+ FLUXMET files use the
+  #FLUXNET2015 FULLSET variable names)
   } else {
-    if(conv_opts$flx2015_version=="SUBSET"){
+    if(conv_opts$flx2015_version=="SUBSET" & conv_opts$datasetname != "FLUXNETShuttle"){
       var_file <- system.file("extdata","Output_variables_FLUXNET2015_SUBSET.csv", package="FluxnetLSM")
     } else {
       var_file <- system.file("extdata","Output_variables_FLUXNET2015_FULLSET.csv", package="FluxnetLSM")
@@ -214,11 +216,13 @@ convert_fluxnet_to_netcdf <- function(
   
   # Read site information (lon, lat, elevation)
   if (conv_opts$metadata_source == 'all') {
-      site_info <- get_site_metadata(site_code, model=conv_opts$model)
+      site_info <- get_site_metadata(site_code, model=conv_opts$model,
+                                     site_csv_file=site_csv_file)
   } else if (conv_opts$metadata_source == 'csv') {
       site_info <- get_site_metadata_from_CSV(
         site_code,
-        model = conv_opts$model
+        model = conv_opts$model,
+        site_csv_file = site_csv_file
         )
   } else if (conv_opts$metadata_source == 'web') {
       
@@ -787,8 +791,12 @@ convert_fluxnet_to_netcdf <- function(
 #'
 #' @return options list, with values:
 #' 
-#' - datasetname: Name of the dataset, e.g. FLUXNET2015 or La Thuile. Defaults to FLUXNET2015,
-#'        and thus must be set if processing a dataset not compliant with FLUXNET2015 format.
+#' - datasetname: Name of the dataset, one of "FLUXNET2015", "LaThuile", "OzFlux" or
+#'        "FLUXNETShuttle" (ONEFlux v1.3+ products from the FLUXNET Shuttle,
+#'        https://github.com/fluxnet/shuttle; FLUXMET files with FULLSET variable names and
+#'        QC convention, and a separate ERA5 file used with met_gapfill = "ERAinterim").
+#'        Defaults to FLUXNET2015, and thus must be set if processing a dataset not
+#'        compliant with FLUXNET2015 format.
 #'
 #' - datasetversion: Version of the dataset, e.g. "1-3"
 #' 

@@ -1,5 +1,12 @@
 #' Gets a Fluxnet file template (or full file name if site codes and years are specified)
 #'
+#' For \code{datasetname = "FLUXNETShuttle"} (ONEFlux v1.3+ products, as
+#' distributed by the FLUXNET Shuttle, https://github.com/fluxnet/shuttle) file
+#' names follow \code{<NETWORK>_<SITE>_FLUXNET_<KIND>_<RES>_<YS>-<YE>_v<x.y>_r<n>.csv},
+#' e.g. \code{AMF_US-Ha1_FLUXNET_FLUXMET_HR_1991-2025_v1.3_r1.csv}. The
+#' flux/met data (\code{subset = "FULLSET"}) are in the FLUXMET files and the
+#' downscaled reanalysis (\code{subset = "ERAI"}) in the ERA5 files.
+#'
 #' @export
 get_fluxnet_file_template <- function(site_code = "[A-Z]{2}-[A-Za-z0-9]{3}",
                                       datasetname = "FLUXNET2015",
@@ -8,10 +15,20 @@ get_fluxnet_file_template <- function(site_code = "[A-Z]{2}-[A-Za-z0-9]{3}",
                                       flx2015_years = "[0-9]{4}-[0-9]{4}",
                                       lathuile_year="[0-9]{4}",
                                       datasetversion = "[0-9]{1}-[0-9]{1}",
-                                      extension=".csv") {
+                                      extension=".csv",
+                                      network = "[A-Z]+") {
   
     if(datasetname=="LaThuile"){
       file_template <- paste(site_code, lathuile_year, sep=".")
+    } else if (datasetname == "FLUXNETShuttle") {
+      # data product kind: FLUXMET (fluxes and met) or ERA5 (reanalysis)
+      kind <- switch(subset, FULLSET = "FLUXMET", ERAI = "ERA5", subset)
+      if (missing(datasetversion)) {
+        datasetversion <- "v[0-9]+\\.[0-9]+_r[0-9]+"
+      }
+      file_template <- paste(network, site_code, "FLUXNET", kind, resolution,
+                             flx2015_years, datasetversion, sep = "_")
+      file_template <- paste0("^", file_template, gsub("\\.", "\\\\.", extension), "$")
     } else{
       version <- gsub("\\.", "-", datasetversion)
       if (is.character(resolution) & nchar(resolution) > 0) {
@@ -70,7 +87,15 @@ get_fluxnet_version_no <- function(file) {
   #version <- substr(file, start=nchar(file)-6, stop=nchar(file)-4)
   
   # agnostic solution based upon delimiter not positions of characters
-  version <- rev(unlist(strsplit(tools::file_path_sans_ext(basename(file)), "_")))[1]
+  name <- tools::file_path_sans_ext(basename(file))
+
+  # ONEFlux v1.3+ (FLUXNET Shuttle) files end in _v<x.y>_r<n>, e.g.
+  # AMF_US-Ha1_FLUXNET_FLUXMET_HR_1991-2025_v1.3_r1.csv -> "v1.3_r1"
+  if (grepl("_v[0-9]+\\.[0-9]+_r[0-9]+$", name)) {
+    return(regmatches(name, regexpr("v[0-9]+\\.[0-9]+_r[0-9]+$", name)))
+  }
+
+  version <- rev(unlist(strsplit(name, "_")))[1]
   return(version)
 }
 
@@ -84,6 +109,9 @@ get_path_site_code <- function(path) {
   filename  <- basename(path)
   if (substring(filename[1], 1, nchar("FLX")) == "FLX"){     #better implementation but only for R>3.3: startsWith(filename, "FLX_")) {
     site_code <- substr(filename, start = 5, stop = 10)
+  } else if (grepl("^[A-Z]+_[A-Z]{2}-[A-Za-z0-9]{3}_FLUXNET_", filename[1])) {
+    # ONEFlux v1.3+ (FLUXNET Shuttle), e.g. AMF_US-Ha1_FLUXNET_FLUXMET_HR_...
+    site_code <- sub("^[A-Z]+_([A-Z]{2}-[A-Za-z0-9]{3})_FLUXNET_.*$", "\\1", filename)
   } else {
     site_code <- substr(filename, start=1, stop = 6)
   }
