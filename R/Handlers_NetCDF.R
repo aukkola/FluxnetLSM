@@ -188,7 +188,7 @@ CreateFluxNetcdfFile = function(
     
     ncdf4::ncatt_put(ncid,varid="time",attname='time_zone',
               attval=lutz::tz_lookup_coords(siteInfo$SiteLatitude, 
-              siteInfo$SiteLongitude, method="accurate"), prec="text")
+              siteInfo$SiteLongitude, method="fast", warn=FALSE), prec="text")
     
     
     # args info
@@ -522,7 +522,7 @@ CreateMetNetcdfFile <- function(
     
     ncdf4::ncatt_put(ncid,varid="time",attname='time_zone',
               attval=lutz::tz_lookup_coords(siteInfo$SiteLatitude, 
-              siteInfo$SiteLongitude, method="accurate"), prec="text")
+              siteInfo$SiteLongitude, method="fast", warn=FALSE), prec="text")
     
     
     # args info
@@ -596,11 +596,12 @@ CreateMetNetcdfFile <- function(
                                                      prec="text"))
     
 
-    # Add ERA-Interim name to file when available (if used)
+    # Add ERA-Interim (ERA5 for FLUXNETShuttle) name to file when available (if used)
     if(!is.na(arg_info$met_gapfill) & (arg_info$met_gapfill=="ERAinterim")){
+        era_name <- ifelse(arg_info$datasetname=="FLUXNETShuttle", "ERA5", "ERA-Interim")
         lapply(1:length(var_defs), function(x) if(!is.na(datain$era_vars[var_ind[x]])){
                ncdf4::ncatt_put(nc=ncid, varid=var_defs[[x]],
-                         attname="ERA-Interim variable used in gapfilling",
+                         attname=paste(era_name, "variable used in gapfilling"),
                          attval=datain$era_vars[var_ind[x]],
                          prec="text")})
     }
@@ -778,6 +779,12 @@ add_processing_info <- function(ncid, arg_info, datain, cat){
     if(arg_info$datasetname=="FLUXNET2015"){
         ncdf4::ncatt_put(ncid,varid=0,attname='FLUXNET2015_version',
                   attval=arg_info$flx2015_version, prec="text")
+    }
+
+    # ONEFlux version and release of FLUXNET Shuttle products, e.g. v1.3_r1
+    if(arg_info$datasetname=="FLUXNETShuttle"){
+        ncdf4::ncatt_put(ncid,varid=0,attname='FLUXNET_product_version',
+                  attval=get_fluxnet_version_no(arg_info$infile), prec="text")
     }
 
 
