@@ -176,8 +176,9 @@ get_qc_flags <- function(dataset, subset=NA) {
                      ", Statistical gapfilling: ", QCgapfilled[3],                      
                      sep="")
  
-  #FLUXNET2015 fullset or La Thuile
-  } else if ((dataset=="FLUXNET2015" & subset=="FULLSET") | dataset=="LaThuile") {
+  #FLUXNET2015 fullset, La Thuile or ONEFlux v1.3+ (FLUXNET Shuttle, FULLSET convention)
+  } else if ((dataset=="FLUXNET2015" & subset=="FULLSET") | dataset=="LaThuile" |
+             dataset=="FLUXNETShuttle") {
     
     #1: good quality gapfill, 2: medium, 3: poor, 
     #4: ERA gapfilling, 5: statistical gapfilling
@@ -192,7 +193,8 @@ get_qc_flags <- function(dataset, subset=NA) {
                      ", Good-quality gapfilling: ",QCgapfilled[1], 
                      ", Medium-quality gapfilling: ", QCgapfilled[2], 
                      ", Poor-quality gapfilling: ", QCgapfilled[3], 
-                     ", ERA-Interim gapfilling: ", QCgapfilled[4], 
+                     ifelse(dataset=="FLUXNETShuttle", ", ERA5 gapfilling: ",
+                            ", ERA-Interim gapfilling: "), QCgapfilled[4], 
                      ", Statistical gapfilling: ", QCgapfilled[5],
                      sep="")
     

@@ -1,0 +1,107 @@
+---
+title: "FLUXNET Shuttle processing"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{FLUXNET Shuttle processing}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Example data conversion for the Brasschaat site (BE-Bra) using data from the
+[FLUXNET Shuttle](https://github.com/fluxnet/shuttle), which provides FLUXNET
+data (ONEFlux v1.3+) of the AmeriFlux, ICOS and TERN networks. These data are
+processed with `datasetname = "FLUXNETShuttle"`.
+
+## Download
+
+The FLUXNET Shuttle is a Python command line tool, which can be run with
+[uv](https://docs.astral.sh/uv/getting-started/installation/). From the root of
+the source repository, list all available data and download BE-Bra (234 MB):
+
+```bash
+mkdir -p analysis/test_data
+uvx --python 3.13 --from git+https://github.com/fluxnet/shuttle.git@0.3.8 \
+  fluxnet-shuttle listall -o analysis/test_data
+uvx --python 3.13 --from git+https://github.com/fluxnet/shuttle.git@0.3.8 \
+  fluxnet-shuttle download -q -s BE-Bra -o analysis/test_data \
+  -f analysis/test_data/fluxnet_shuttle_snapshot_<timestamp>.csv
+```
+
+The code below only runs if this file is present (e.g. not when building the
+package).
+
+```{r setup, include = FALSE}
+# find the zip file from the repository root or from vignettes/
+zip_file <- list.files(
+  c("analysis/test_data", "../analysis/test_data"),
+  pattern = "^ICOS_BE-Bra_FLUXNET_.*\\.zip$",
+  full.names = TRUE
+)[1]
+
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = !is.na(zip_file))
+```
+
+## Conversion
+
+The zip file contains data at several time resolutions, plus metadata. Only the
+half-hourly flux and meteorological data (`FLUXMET_HH`) and the ERA5
+reanalysis (`ERA5_HH`) used for gap-filling are needed.
+
+```{r unzip}
+library(FluxnetLSM)
+
+site_code <- "BE-Bra"
+in_path <- file.path(dirname(zip_file), "fluxnet_shuttle")
+out_path <- file.path(dirname(zip_file))
+
+files <- unzip(zip_file, list = TRUE)$Name
+unzip(
+  zip_file,
+  files = grep("_(FLUXMET|ERA5)_HH_", files, value = TRUE),
+  exdir = in_path
+)
+```
+
+Find the input files, process them as FLUXNET Shuttle data and convert them
+with ERA5 gap-filling of the meteorological data. Values outside the expected
+range of a variable (e.g. a few `H_CORR` values above 1000 W m-2 at BE-Bra) give
+a warning instead of stopping the conversion. All other options are set to
+their default values.
+
+```{r convert}
+infile <- get_fluxnet_files(in_path, site_code, datasetname = "FLUXNETShuttle")
+era_file <- get_fluxnet_erai_files(in_path, site_code, datasetname = "FLUXNETShuttle")
+basename(c(infile, era_file))
+
+conv_opts <- get_default_conversion_options()
+conv_opts$datasetname <- "FLUXNETShuttle"
+conv_opts$met_gapfill <- "ERAinterim"
+conv_opts$check_range_action <- "warn"
+
+nc_files <- convert_fluxnet_to_netcdf(
+  site_code = site_code,
+  infile = infile,
+  era_file = era_file,
+  out_path = out_path,
+  conv_opts = conv_opts,
+  plot = NA
+)
+```
+
+## Result
+
+The conversion writes one NetCDF file with the meteorological forcing and one
+with the fluxes:
+
+```{r result}
+basename(unlist(nc_files))
+
+met <- ncdf4::nc_open(nc_files$met)
+names(met$var)
+
+tair <- ncdf4::ncvar_get(met, "Tair")
+plot(tair[1:(48 * 14)], type = "l", xlab = "Half-hour", ylab = "Tair (K)",
+     main = "First two weeks")
+
+ncdf4::nc_close(met)
+```

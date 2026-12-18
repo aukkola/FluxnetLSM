@@ -10,3 +10,10 @@
 *.RData
 .Rproj.user
 *.Rhistory
+
+# Test data (large files, e.g. FLUXNET Shuttle zips) and outputs of analysis/
+analysis/test_data/
+
+# Locally built vignettes
+vignettes/*.html
+vignettes/*.R
